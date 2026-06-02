@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Contract risk analyzer — Sabrina Chang</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f7f6f3; --bg3: #f0efe9;
+    --text: #1a1a18; --text2: #5a5a56; --text3: #9a9994;
+    --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.2);
+    --danger-bg: #fef2f2; --danger-text: #b91c1c; --danger-border: rgba(185,28,28,0.25);
+    --warn-bg: #fffbeb; --warn-text: #b45309; --warn-border: rgba(180,83,9,0.25);
+    --ok-bg: #f0fdf4; --ok-text: #15803d; --ok-border: rgba(21,128,61,0.25);
+    --radius: 8px; --radius-lg: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1a; --bg2: #252523; --bg3: #2e2e2b;
+      --text: #e8e6de; --text2: #9a9890; --text3: #6a6862;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.18);
+      --danger-bg: #2d1515; --danger-text: #fca5a5; --danger-border: rgba(252,165,165,0.2);
+      --warn-bg: #2d2010; --warn-text: #fcd34d; --warn-border: rgba(252,211,77,0.2);
+      --ok-bg: #0f2d18; --ok-text: #86efac; --ok-border: rgba(134,239,172,0.2);
+    }
+  }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.6; min-height: 100vh; }
+  .page { max-width: 760px; margin: 0 auto; padding: 40px 24px 80px; }
+  .header { margin-bottom: 32px; padding-bottom: 24px; border-bottom: 0.5px solid var(--border); }
+  .header h1 { font-size: 22px; font-weight: 500; margin-bottom: 6px; }
+  .header p { font-size: 14px; color: var(--text2); line-height: 1.6; }
+  .header .meta { font-size: 12px; color: var(--text3); margin-top: 10px; }
+  textarea { width: 100%; padding: 14px; border: 0.5px solid var(--border); border-radius: var(--radius-lg); font-family: var(--font); font-size: 13px; color: var(--text); background: var(--bg2); resize: vertical; line-height: 1.7; outline: none; min-height: 200px; transition: border-color 0.15s; }
+  textarea:focus { border-color: var(--border2); }
+  .samples { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
+  .samples span { font-size: 12px; color: var(--text3); }
+  .pill { font-size: 12px; padding: 4px 12px; border: 0.5px solid var(--border); border-radius: 20px; background: transparent; color: var(--text2); cursor: pointer; font-family: var(--font); }
+  .pill:hover { background: var(--bg2); }
+  .api-row { display: flex; gap: 10px; margin: 16px 0 0; align-items: flex-start; flex-wrap: wrap; }
+  .api-row label { font-size: 12px; color: var(--text3); padding-top: 10px; white-space: nowrap; }
+  .api-row input { flex: 1; min-width: 200px; padding: 9px 12px; border: 0.5px solid var(--border); border-radius: var(--radius); font-family: var(--font); font-size: 13px; color: var(--text); background: var(--bg2); outline: none; }
+  .api-row input:focus { border-color: var(--border2); }
+  .run-btn { width: 100%; padding: 12px; background: var(--text); color: var(--bg); border: none; border-radius: var(--radius); font-size: 14px; font-weight: 500; cursor: pointer; margin-top: 12px; font-family: var(--font); transition: opacity 0.15s; }
+  .run-btn:hover { opacity: 0.82; }
+  .run-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .loading { text-align: center; padding: 60px 0; display: none; }
+  .loading p { font-size: 14px; color: var(--text2); margin-top: 12px; }
+  .loading small { font-size: 12px; color: var(--text3); }
+  .spinner { width: 28px; height: 28px; border: 2px solid var(--border); border-top-color: var(--text2); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #results { display: none; }
+  .overall { border-radius: var(--radius-lg); padding: 18px; margin-bottom: 20px; }
+  .overall .risk-label { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .overall .summary { font-size: 14px; line-height: 1.7; }
+  .overall .parties { font-size: 12px; color: var(--text3); margin-top: 8px; }
+  .cat-card { border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; margin-bottom: 10px; }
+  .cat-header { padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; background: var(--bg2); }
+  .cat-title { font-size: 13px; font-weight: 500; }
+  .badge { font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px; }
+  .cat-body { padding: 14px 16px; border-top: 0.5px solid var(--border); }
+  .cat-body p { font-size: 13px; line-height: 1.65; margin-bottom: 10px; }
+  .cat-body p:last-child { margin-bottom: 0; }
+  .flagged { border-left: 3px solid var(--danger-text); border-radius: 0 var(--radius) var(--radius) 0; padding: 9px 12px; margin: 10px 0; background: var(--danger-bg); }
+  .flagged .label { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--danger-text); margin-bottom: 4px; }
+  .flagged .quote { font-size: 12px; font-style: italic; line-height: 1.6; color: var(--text); }
+  .redline { border-left: 3px solid var(--ok-text); border-radius: 0 var(--radius) var(--radius) 0; padding: 9px 12px; background: var(--ok-bg); }
+  .redline .label { font-size: 10px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ok-text); margin-bottom: 4px; }
+  .redline .text { font-size: 12px; line-height: 1.6; color: var(--text); }
+  .reset-btn { width: 100%; padding: 11px; border: 0.5px solid var(--border); background: transparent; color: var(--text); border-radius: var(--radius); font-size: 14px; cursor: pointer; margin-top: 16px; font-family: var(--font); }
+  .reset-btn:hover { background: var(--bg2); }
+  .error { font-size: 13px; color: var(--danger-text); padding: 12px; border: 0.5px solid var(--danger-border); border-radius: var(--radius); margin-top: 10px; }
+  .about { margin-top: 48px; padding-top: 24px; border-top: 0.5px solid var(--border); }
+  .about h2 { font-size: 14px; font-weight: 500; margin-bottom: 10px; }
+  .about p { font-size: 13px; color: var(--text2); line-height: 1.7; margin-bottom: 8px; }
+  .prompt-block { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px; font-size: 12px; color: var(--text2); line-height: 1.7; white-space: pre-wrap; font-family: monospace; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <h1>Contract risk analyzer</h1>
+    <p>Paste any commercial agreement to get a clause-by-clause risk assessment across 8 categories: IP ownership, data privacy, termination rights, liability, confidentiality, payment terms, governing law, and missing provisions.</p>
+    <p class="meta">Built by Sabrina Chang &nbsp;·&nbsp; Powered by Claude (Anthropic API) &nbsp;·&nbsp; June 2026</p>
+  </div>
+
+  <div id="input-view">
+    <textarea id="contract-input" placeholder="Paste contract text here..."></textarea>
+
+    <div class="samples">
+      <span>Try a sample:</span>
+      <button class="pill" onclick="loadSample('saas')">SaaS agreement</button>
+      <button class="pill" onclick="loadSample('services')">Vendor services agreement</button>
+    </div>
+
+    <div class="api-row">
+      <label for="api-key">API key</label>
+      <input type="password" id="api-key" placeholder="sk-ant-..." autocomplete="off">
+    </div>
+
+    <button class="run-btn" id="run-btn" onclick="analyze()">Analyze contract</button>
+    <div id="error-msg"></div>
+  </div>
+
+  <div class="loading" id="loading-view">
+    <div class="spinner"></div>
+    <p>Reviewing clauses...</p>
+    <small>Checking 8 risk categories</small>
+  </div>
+
+  <div id="results"></div>
+
+  <div class="about">
+    <h2>How this was built</h2>
+    <p>This tool uses a structured prompt chain I designed around 8 commercial contract risk categories drawn from my legal practice — IP ownership, data privacy, termination asymmetry, liability caps, confidentiality scope, payment risk, governing law, and missing provisions.</p>
+    <p>The prompt instructs Claude to return structured JSON, which the tool parses and renders as a risk-rated assessment with flagged language and specific redlines. I use this to review vendor agreements faster without losing legal precision. The same prompt chain runs identically in the in-browser version and can be deployed as part of a larger intake-to-review workflow.</p>
+    <p style="font-size:12px;color:var(--text3)">Core prompt (simplified):</p>
+    <div class="prompt-block">You are a senior commercial lawyer conducting a risk review.
+Analyze the contract across 8 categories. For each, return:
+  - risk_level: low | medium | high
+  - flagged_text: exact quote from the contract, or null
+  - analysis: 1-2 sentence plain English assessment
+  - redline: specific suggested replacement language, or null
+
+Categories: ip_ownership · data_privacy · termination ·
+liability · confidentiality · payment · governing_law · missing_provisions
+
+Return ONLY raw JSON. No markdown. No explanation.</div>
+  </div>
+
+</div>
+
+<script>
+const SAMPLES = {
+saas:`SOFTWARE AS A SERVICE AGREEMENT
+
+This Agreement is entered into January 1, 2026 between TechCorp Inc. ("Vendor") and Client Company Ltd. ("Client").
+
+1. SERVICES. Vendor will provide Client access to its proprietary software platform. Client agrees that Vendor may use all data uploaded by Client to improve Vendor's products and services, including machine learning model training.
+
+2. INTELLECTUAL PROPERTY. All work product, customizations, and deliverables created by Vendor under this Agreement shall be the sole and exclusive property of Vendor. Client receives a limited, non-transferable license to use the software during the term.
+
+3. TERM AND TERMINATION. This Agreement continues for 24 months. Vendor may terminate at any time upon 30 days written notice. Client may only terminate for Vendor material breach upon 90 days written notice and failure to cure.
+
+4. LIABILITY. IN NO EVENT SHALL VENDOR BE LIABLE FOR ANY INDIRECT OR CONSEQUENTIAL DAMAGES. VENDOR'S AGGREGATE LIABILITY SHALL NOT EXCEED FEES PAID IN THE PRIOR ONE (1) MONTH. There is no reciprocal cap on Client's indemnification obligations.
+
+5. CONFIDENTIALITY. Client agrees to keep all Vendor information confidential for 2 years post-termination. Vendor has no corresponding confidentiality obligations with respect to Client data.
+
+6. PAYMENT. Client shall pay all invoices within 60 days. Vendor may increase fees by up to 15% annually upon 10 days notice. Late payments accrue interest at 24% per annum.
+
+7. DATA. Upon termination, Vendor will delete Client data within 90 days but is not required to provide a copy to Client. Vendor stores data in servers in jurisdictions of its choosing.
+
+8. GOVERNING LAW. This Agreement is governed by the laws of Delaware. Any disputes shall be resolved by binding arbitration, with Vendor selecting the arbitration forum.`,
+
+services:`PROFESSIONAL SERVICES AGREEMENT
+
+This Agreement is made between Consulting Partners LLC ("Service Provider") and Healthcare Corp ("Client") dated March 15, 2026.
+
+1. SCOPE. Service Provider will provide consulting services as described in Statements of Work. Service Provider may subcontract any obligations without Client consent.
+
+2. OWNERSHIP. All materials and work product developed are owned jointly by both parties. Either party may use jointly-owned IP without accounting to the other.
+
+3. DATA HANDLING. Service Provider will have access to Client's patient data and operational systems. Service Provider agrees to implement "reasonable" security measures. No specific data handling, retention, or breach notification requirements are specified.
+
+4. TERM. This Agreement is for 12 months and automatically renews unless terminated with 6 months advance written notice.
+
+5. FEES. Client shall pay invoices within 30 days. Service Provider may adjust rates quarterly based on market conditions. No dispute resolution mechanism for invoice disputes is provided.
+
+6. LIABILITY. Each party's liability is limited to direct damages only, capped at $50,000 in aggregate. Client indemnifies Service Provider for all third-party claims arising from Client's use of the deliverables.
+
+7. CONFIDENTIALITY. Both parties agree to maintain confidentiality for 1 year post-termination. Oral disclosures are not covered.
+
+8. GOVERNING LAW. Governed by New York law. Disputes resolved in state or federal courts in New York County.`
+};
+
+function loadSample(k){ document.getElementById('contract-input').value = SAMPLES[k]; }
+
+function riskColors(level){
+  if(level==='high') return { bg:'var(--danger-bg)', text:'var(--danger-text)', border:'var(--danger-border)' };
+  if(level==='medium') return { bg:'var(--warn-bg)', text:'var(--warn-text)', border:'var(--warn-border)' };
+  return { bg:'var(--ok-bg)', text:'var(--ok-text)', border:'var(--ok-border)' };
+}
+function riskLabel(l){ return l==='high'?'High risk':l==='medium'?'Medium risk':'Low risk'; }
+
+function renderResults(data){
+  const oc = riskColors(data.overall_risk);
+  let h = `<div class="overall" style="background:${oc.bg};border:0.5px solid ${oc.border}">
+    <div class="risk-label" style="color:${oc.text}">Overall — ${riskLabel(data.overall_risk)}</div>
+    <div class="summary">${data.summary}</div>
+    ${data.party_names ? `<div class="parties">Parties: ${data.party_names}</div>` : ''}
+  </div>`;
+
+  for(const cat of data.categories){
+    const c = riskColors(cat.risk_level);
+    h += `<div class="cat-card">
+      <div class="cat-header">
+        <span class="cat-title">${cat.label}</span>
+        <span class="badge" style="background:${c.bg};color:${c.text};border:0.5px solid ${c.border}">${riskLabel(cat.risk_level)}</span>
+      </div>
+      <div class="cat-body">
+        <p>${cat.analysis}</p>
+        ${cat.flagged_text ? `<div class="flagged"><div class="label">Flagged language</div><div class="quote">"${cat.flagged_text}"</div></div>` : ''}
+        ${cat.redline ? `<div class="redline"><div class="label">Suggested redline</div><div class="text">${cat.redline}</div></div>` : ''}
+      </div>
+    </div>`;
+  }
+
+  h += `<button class="reset-btn" onclick="reset()">&#8635; Analyze another contract</button>`;
+  return h;
+}
+
+async function analyze(){
+  const text = document.getElementById('contract-input').value.trim();
+  const apiKey = document.getElementById('api-key').value.trim();
+  document.getElementById('error-msg').innerHTML = '';
+
+  if(text.length < 80){ showError('Please paste a contract to analyze.'); return; }
+  if(!apiKey){ showError('Please enter your Anthropic API key to run the analysis.'); return; }
+
+  document.getElementById('run-btn').disabled = true;
+  document.getElementById('input-view').style.display = 'none';
+  document.getElementById('loading-view').style.display = 'block';
+
+  const prompt = `You are a senior commercial lawyer conducting a risk review of a vendor or services agreement. Analyze the contract below across 8 risk categories.
+
+Return ONLY raw JSON — no markdown, no code fences, no explanation. Exactly this structure:
+{"party_names":"string or null","overall_risk":"low|medium|high","summary":"2-3 sentence plain English summary of the biggest risks for the receiving party","categories":[{"id":"ip_ownership","label":"IP ownership & assignment","risk_level":"low|medium|high","flagged_text":"short exact quote from contract that is problematic, or null","analysis":"1-2 sentence assessment","redline":"specific suggested replacement language, or null"},{"id":"data_privacy","label":"Data use & privacy","risk_level":"low|medium|high","flagged_text":"short exact quote or null","analysis":"1-2 sentence assessment","redline":"suggested language or null"},{"id":"termination","label":"Termination rights","risk_level":"low|medium|high","flagged_text":"short exact quote or null","analysis":"1-2 sentence assessment","redline":"suggested language or null"},{"id":"liability","label":"Liability & indemnification","risk_level":"low|medium|high","flagged_text":"short exact quote or null","analysis":"1-2 sentence assessment","redline":"suggested language or null"},{"id":"confidentiality","label":"Confidentiality","risk_level":"low|medium|high","flagged_text":"short exact quote or null","analysis":"1-2 sentence assessment","redline":"suggested language or null"},{"id":"payment","label":"Payment terms","risk_level":"low|medium|high","flagged_text":"short exact quote or null","analysis":"1-2 sentence assessment","redline":"suggested language or null"},{"id":"governing_law","label":"Governing law & disputes","risk_level":"low|medium|high","flagged_text":"short exact quote or null","analysis":"1-2 sentence assessment","redline":"suggested language or null"},{"id":"missing","label":"Missing provisions","risk_level":"low|medium|high","flagged_text":null,"analysis":"List the most critical clauses entirely absent from this agreement","redline":null}]}
+
+CONTRACT:
+${text}`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 2000,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+
+    if(!res.ok){
+      const err = await res.json().catch(()=>({}));
+      throw new Error(err.error?.message || `API error ${res.status}`);
+    }
+
+    const resp = await res.json();
+    let raw = resp.content[0].text.trim();
+    const m = raw.match(/```(?:json)?\s*([\s\S]*?)```/);
+    if(m) raw = m[1].trim();
+    const data = JSON.parse(raw);
+
+    document.getElementById('loading-view').style.display = 'none';
+    document.getElementById('results').style.display = 'block';
+    document.getElementById('results').innerHTML = renderResults(data);
+
+  } catch(e) {
+    document.getElementById('loading-view').style.display = 'none';
+    document.getElementById('input-view').style.display = 'block';
+    document.getElementById('run-btn').disabled = false;
+    showError('Analysis failed: ' + e.message);
+  }
+}
+
+function showError(msg){
+  document.getElementById('error-msg').innerHTML = `<div class="error">${msg}</div>`;
+}
+
+function reset(){
+  document.getElementById('contract-input').value = '';
+  document.getElementById('run-btn').disabled = false;
+  document.getElementById('results').style.display = 'none';
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('loading-view').style.display = 'none';
+  document.getElementById('input-view').style.display = 'block';
+  document.getElementById('error-msg').innerHTML = '';
+}
+</script>
+</body>
+</html>
